@@ -384,9 +384,30 @@
   .lx-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 0; border-top: 1px solid var(--border); }
   .lx-item:first-of-type { border-top: 0; }
   .lx-n { color: var(--ink-soft); min-width: 1.6em; }
-  .lx-play { font: inherit; border: 1px solid var(--border); background: transparent; color: var(--ink); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: .85rem; }
-  .lx-play:hover { border-color: var(--ink-soft); }
+  .lx-play { font: inherit; display: inline-flex; align-items: center; gap: 8px; border: 1.5px solid var(--primary); background: transparent; color: var(--primary); border-radius: 999px; padding: 7px 16px 7px 12px; min-height: 40px; cursor: pointer; font-size: .92rem; font-weight: 600; transition: background .15s, color .15s, transform .1s, box-shadow .15s; -webkit-tap-highlight-color: transparent; }
+  .lx-play svg { width: 20px; height: 20px; flex: none; }
+  .lx-play:hover { background: var(--primary); color: #F8F4EA; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  .lx-play:active { transform: scale(.96); }
   .lx-play.on { background: var(--primary); border-color: var(--primary); color: #F8F4EA; }
+  .lx-play.on .lx-ic { display: none; }
+  .lx-eq { display: none; align-items: flex-end; gap: 2px; height: 16px; }
+  .lx-play.on .lx-eq { display: inline-flex; }
+  .lx-eq i { display: block; width: 3px; background: currentColor; border-radius: 2px; animation: lxeq .8s ease-in-out infinite; }
+  .lx-eq i:nth-child(2) { animation-delay: .2s; } .lx-eq i:nth-child(3) { animation-delay: .4s; } .lx-eq i:nth-child(4) { animation-delay: .1s; }
+  @keyframes lxeq { 0%,100% { height: 4px; } 50% { height: 16px; } }
+  .lx-play:disabled { opacity: .4; cursor: default; }
+  .lx-loading .lx-play[data-say] { opacity: .35; pointer-events: none; filter: grayscale(1); }
+  .lx-loading #lxStart, .lx-loading #orStart, .lx-loading #lxAgain, .lx-loading #orAgain { opacity: .45; pointer-events: none; }
+  #lxLoadBar { display: none; border: 2px solid var(--accent-gold); background: var(--accent-gold-soft); color: var(--ink); border-radius: 14px; padding: 16px 18px; margin: 0 0 14px; text-align: left; }
+  #lxLoadBar.show { display: block; }
+  #lxLoadBar b { font-size: 1.05rem; display: flex; align-items: center; gap: 10px; }
+  #lxLoadBar p { margin: 6px 0 10px; font-size: .9rem; color: var(--ink-soft); }
+  .lx-spin { width: 20px; height: 20px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: lxspin .8s linear infinite; flex: none; }
+  @keyframes lxspin { to { transform: rotate(360deg); } }
+  .lx-prog { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .lx-prog i { display: block; height: 100%; width: 35%; background: var(--primary); border-radius: 4px; animation: lxprog 1.4s ease-in-out infinite; }
+  @keyframes lxprog { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+  #lxLoadBar.err { border-color: var(--accent-seal); }
   .lx-in { font: inherit; font-size: 1rem; border: 0; border-bottom: 2px solid var(--ink-soft); background: transparent; color: var(--ink); width: 4.2em; text-align: center; padding: 2px 2px; border-radius: 0; }
   .lx-in.wide { width: 9em; }
   .lx-in.zh { font-family: var(--font-zh); width: 4em; }
@@ -2217,18 +2238,30 @@
     var pr = a.play(); if (pr && pr.catch) pr.catch(function () { if (lxAud === a) lxOnline(text, btn, srcs.slice(1)); });
   }
   var LXAUD = (window.__LXA = window.__LXA || {});
-  var LXA_STATE = Object.keys(LXAUD).length ? 2 : 0, LXA_CBS = [];
+  Object.assign(LXAUD, {});
+  var LXA_FILES = ["audio1.js", "audio2.js", "audio3.js"], LXA_STATE = Object.keys(LXAUD).length ? 2 : 0, LXA_CBS = [], LXA_DONE = 0;
+  function lxLoadUI() {
+    var bar = document.getElementById("lxLoadBar"), mv = document.getElementById("modeView");
+    if (!bar) { bar = document.createElement("div"); bar.id = "lxLoadBar"; mv.parentNode.insertBefore(bar, mv); }
+    var loading = LXA_STATE === 1 || (LXA_STATE === 0 && (appMode === "listen" || appMode === "speak"));
+    var show = (appMode === "listen" || appMode === "speak") && LXA_STATE !== 2;
+    bar.className = show ? "show" + (LXA_STATE === 3 ? " err" : "") : "";
+    if (LXA_STATE === 3) bar.innerHTML = "<b>⚠ " + esc(lt("Les voix n'ont pas pu être chargées", "Voices could not be loaded")) + "</b><p>" + esc(lt("Vérifie ta connexion et recharge la page. En attendant, la voix de ton appareil sera utilisée.", "Check your connection and reload. Meanwhile your device's voice will be used.")) + "</p>";
+    else bar.innerHTML = '<b><span class="lx-spin"></span>' + esc(lt("Chargement des voix… patiente un peu", "Loading voices… please wait")) + '</b><p>' + esc(lt("Les voix de haute qualité se téléchargent (environ 20 Mo, 10 à 60 secondes selon ta connexion). Les boutons 🔊 et « Lancer » s'activeront automatiquement quand ce sera prêt.", "High-quality voices are downloading (about 20 MB, 10 to 60 seconds depending on your connection). The 🔊 and Start buttons will activate automatically when ready.")) + ' (' + LXA_DONE + '/' + LXA_FILES.length + ')</p><div class="lx-prog"><i></i></div>';
+    mv.classList.toggle("lx-loading", loading || LXA_STATE === 1);
+  }
   function lxLoadAudio(cb) {
-    if (LXA_STATE === 2) { cb(); return; }
+    if (LXA_STATE === 2 || LXA_STATE === 3) { cb(); return; }
     LXA_CBS.push(cb);
     if (LXA_STATE === 1) return;
-    LXA_STATE = 1; var left = 2;
-    function done() { if (--left > 0) return; LXA_STATE = 2; var c = LXA_CBS.slice(); LXA_CBS = []; c.forEach(function (f) { try { f(); } catch (e) {} }); }
-    ["audio1.js", "audio2.js"].forEach(function (f) { var sc = document.createElement("script"); sc.src = f; sc.onload = done; sc.onerror = done; document.head.appendChild(sc); });
+    LXA_STATE = 1; lxLoadUI();
+    var failed = false;
+    function done(ok) { if (!ok) failed = true; LXA_DONE++; if (LXA_DONE < LXA_FILES.length) { lxLoadUI(); return; } LXA_STATE = Object.keys(LXAUD).length ? 2 : 3; lxLoadUI(); document.getElementById("modeView").classList.remove("lx-loading"); var c = LXA_CBS.slice(); LXA_CBS = []; c.forEach(function (f) { try { f(); } catch (e) {} }); }
+    LXA_FILES.forEach(function (f) { var sc = document.createElement("script"); sc.src = f; sc.onload = function () { done(true); }; sc.onerror = function () { done(false); }; document.head.appendChild(sc); });
   }
   function lxHash(t) { var h1 = 2166136261, h2 = 5381; for (var i = 0; i < t.length; i++) { var c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = (Math.imul(h2, 33) ^ c) >>> 0; } return ("00000000" + h1.toString(16)).slice(-8) + ("00000000" + h2.toString(16)).slice(-8); }
   function lxSay(text, btn) {
-    if (LXA_STATE !== 2) { lxMsg(lt("Chargement des voix…", "Loading voices…")); lxLoadAudio(function () { lxMsg(""); lxSay(text, btn); }); return; }
+    if (LXA_STATE === 1) { lxLoadUI(); return; }
     lxStop(); lxMsg("");
     if (btn) btn.classList.add("on");
     var hh = lxHash(text); var a = new Audio(LXAUD[hh] ? "data:audio/mpeg;base64," + LXAUD[hh] : "audio/" + hh + ".mp3"); lxAud = a; var failed = false;
@@ -2292,7 +2325,8 @@
     });
     return { s1: s1, s2: s2, s3: s3, s4: s4, s5: s5, s6: s6, a: {}, done: false };
   }
-  function lxPlayBtn(text, label) { return '<button class="lx-play" type="button" data-say="' + esc(text) + '">🔊 ' + esc(label || "") + '</button>'; }
+  var LX_ICON = '<svg class="lx-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span class="lx-eq"><i></i><i></i><i></i><i></i></span>';
+  function lxPlayBtn(text, label) { return '<button class="lx-play" type="button" data-say="' + esc(text) + '">' + LX_ICON + '<span>' + esc(label || lt("Écouter", "Play")) + '</span></button>'; }
   function lxVal(k) { var v = LX.ex.a[k]; return v == null ? "" : esc(v); }
   function lxIn(k, cls, ok) { var d = LX.ex.done ? " disabled" : ""; return '<input class="lx-in ' + (cls || "") + '" data-k="' + k + '" value="' + lxVal(k) + '" autocomplete="off" autocapitalize="off" spellcheck="false"' + d + '>'; }
   function lxRadio(k, v, label) { var d = LX.ex.done ? " disabled" : ""; return '<label class="lx-opt"><input type="radio" name="' + k + '" data-k="' + k + '" value="' + v + '"' + (LX.ex.a[k] === String(v) ? " checked" : "") + d + '>' + label + '</label>'; }
@@ -2328,8 +2362,8 @@
       box.innerHTML = '<div class="lx"><div class="lx-card"><h3>' + esc(lt("Compréhension orale", "Listening comprehension")) + '</h3>' +
         '<p class="lx-sub">' + esc(lt("Examen type en 6 parties (100 points), avec le vocabulaire des 20 chapitres. Un nouvel examen est tiré au hasard à chaque lancement.", "Mock exam in 6 parts (100 points) using the vocabulary of the 20 chapters. A new random exam is drawn each time.")) + '</p>' +
         '<div class="lx-row"><span>' + esc(lt("Vitesse de la voix", "Voice speed")) + ' :</span><button class="len-btn' + (LX.rate === 0.7 ? " active" : "") + '" data-rate="0.7" type="button">' + esc(lt("Lente", "Slow")) + '</button><button class="len-btn' + (LX.rate === 0.85 ? " active" : "") + '" data-rate="0.85" type="button">' + esc(lt("Normale", "Normal")) + '</button><button class="len-btn' + (LX.rate === 1 ? " active" : "") + '" data-rate="1" type="button">' + esc(lt("Rapide", "Fast")) + '</button></div>' +
-        '<div class="lx-warn" id="lxVoice" style="' + (lxHasVoice() ? "display:none" : "") + '">' + esc(lt("Aucune voix chinoise détectée sur cet appareil : une voix en ligne sera utilisée à la place (connexion internet nécessaire).", "No Chinese voice detected on this device: an online voice will be used instead (internet required).")) + '</div>' +
-        '<div class="lx-row"><button class="btn big" id="lxTest" type="button" data-say="你好，欢迎参加听力考试。">🔊 ' + esc(lt("Tester le son", "Test sound")) + '</button><button class="btn big" id="lxStart" type="button">' + esc(lt("Lancer l'examen", "Start the exam")) + '</button></div></div></div>';
+        '<div class="lx-warn" id="lxVoice" style="' + "display:none" + '">' + esc(lt("Aucune voix chinoise détectée sur cet appareil : une voix en ligne sera utilisée à la place (connexion internet nécessaire).", "No Chinese voice detected on this device: an online voice will be used instead (internet required).")) + '</div>' +
+        '<div class="lx-row"><button class="btn big" id="lxTest" type="button" data-say="你好，欢迎参加听力考试。">' + esc("🔊 " + lt("Tester le son", "Test sound")) + '</button><button class="btn big" id="lxStart" type="button">' + esc(lt("Lancer l'examen", "Start the exam")) + '</button></div></div></div>';
       return;
     }
     var ex = LX.ex, h = '<div class="lx">';
@@ -2490,7 +2524,7 @@
       if (t.hasAttribute("data-say")) { lxSay(t.getAttribute("data-say"), t); return; }
       if (t.hasAttribute("data-orate")) { LX.rate = +t.getAttribute("data-orate"); renderSpeak(); return; }
       if (t.id === "orTStart") { orTimerStart(); return; }
-      if (t.id === "orStart" || t.id === "orAgain") { lxStop(); orStopRec(); clearInterval(orTimerId); OR.urls = {}; lxMsg(LXA_STATE === 2 ? "" : lt("Chargement des voix…", "Loading voices…")); lxLoadAudio(function () { lxMsg(""); OR.ex = orMake(); OR.st = "exam"; renderSpeak(); window.scrollTo(0, 0); }); }
+      if (t.id === "orStart" || t.id === "orAgain") { lxStop(); orStopRec(); clearInterval(orTimerId); OR.urls = {}; lxLoadAudio(function () { OR.ex = orMake(); OR.st = "exam"; renderSpeak(); window.scrollTo(0, 0); }); }
       else if (t.id === "orFinish") { lxStop(); orStopRec(); clearInterval(orTimerId); OR.ex.done = true; renderSpeak(); window.scrollTo(0, 0); }
       else if (t.id === "orQuit") { lxStop(); orStopRec(); clearInterval(orTimerId); OR.ex = null; OR.st = "intro"; renderSpeak(); }
     });
@@ -2508,6 +2542,7 @@
     Object.keys(modeBtns).forEach(function (k) { modeBtns[k].classList.toggle("active", appMode === k); });
     var mv = document.getElementById("modeView");
     if (appMode === "listen" || appMode === "speak") lxLoadAudio(function () {});
+    lxLoadUI();
     if (appMode === "listen") { if (mv.dataset.mode !== "listen" || LX.lg !== lang()) renderListen(); }
     else if (appMode === "speak") { if (mv.dataset.mode !== "speak" || OR.lg !== lang()) renderSpeak(); }
   }
